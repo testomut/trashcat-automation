@@ -32,4 +32,17 @@ RUN_BUTTON_READY_TEXT = "Run!"  # LoadoutState.Tick sets it once ThemeDatabase a
 LANE_LEFT, LANE_MIDDLE, LANE_RIGHT = 0, 1, 2
 START_LANE = LANE_MIDDLE
 MAX_LIVES = 3  # CharacterInputController.maxLife default and GameState.k_MaxLives
+ACCELERATION_PER_S = 0.2  # TrackManager.k_Acceleration: speed gain per second of game time, up to maxSpeed
+POST_HIT_INVINCIBLE_S = 2.0  # CharacterCollider.k_DefaultInvinsibleTime after a non-fatal hit
+
+
+class Obstacles:
+    """Obstacle prefab names (Assets/Bundles/Themes/*/Obstacles). Instances are named '<prefab>(Clone)'."""
+
+    NAME_PART = "Obstacle"
+    LOW_BARRIER = "ObstacleLowBarrier"  # AllLaneObstacle: blocks every lane, cleared by jumping
+    HIGH_BARRIER = "ObstacleHighBarrier"  # AllLaneObstacle: blocks every lane, cleared by sliding
+    ALL_LANE = (LOW_BARRIER, HIGH_BARRIER)
+
+
 PREMIUM_FOR_SECOND_LIFE = 3  # GameState.OpenGameOverPopup: premiumForLifeButton.interactable = premium >= 3

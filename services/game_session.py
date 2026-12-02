@@ -28,6 +28,9 @@ class GameSession:
         self.driver.set_time_scale(1.0)
         self.driver.set_static_property(StaticTypes.AUDIO_LISTENER, "pause", False)
 
+    def is_paused(self) -> bool:
+        return bool(self.driver.find_all(_PAUSE_MENU))
+
     def resume_if_paused_by_focus_loss(self) -> bool:
         """Setup guard, not a check: GameState.OnApplicationFocus(false) pauses the run whenever another window
         takes focus on the test machine. That is an environment event, so setup undoes it and logs it loudly;

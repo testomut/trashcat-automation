@@ -6,6 +6,7 @@ from __future__ import annotations
 import pytest
 
 from core.driver import GameDriver
+from core.waits import hold
 from fixtures.game import Run
 from screens.main_menu_screen import MainMenuScreen
 from screens.pause_menu_screen import PauseMenuScreen
@@ -57,3 +58,21 @@ def test_exit_from_pause_returns_to_main_menu(
     with step("3. Main menu is shown and ready for a new run"):
         main_menu.verify_displayed()
         main_menu.wait_until_ready()
+
+
+@pytest.mark.case_id("REG-004")
+def test_distance_and_score_frozen_while_paused(started_run: Run, pause_menu: PauseMenuScreen) -> None:
+    """REG-004 While paused, distance and score do not change"""
+    with step("1. Let the run make progress, then pause"):
+        started_run.track.wait_until_distance_grows(5.0)
+        started_run.hud.press_pause()
+        pause_menu.verify_displayed()
+    with step("2. Remember distance and score"):
+        frozen = (started_run.track.get_distance(), started_run.track.get_score())
+    with step("3. Over 3 s of pause, neither changes"):
+        hold(
+            lambda: (started_run.track.get_distance(), started_run.track.get_score()),
+            lambda now: now == frozen,
+            duration=3.0,
+            description=f"(distance, score) == {frozen} while paused",
+        )

@@ -13,6 +13,7 @@ markers = [
     "ui: menus, HUD and screens",
     "state: saved data and state isolation",
     "performance: performance probes",
+    "long: takes minutes (long sessions, game restarts)",
     "user_input: drives the game only through real input events (keys, taps, swipes)",
     "component: prepares or checks state through Unity component properties and methods",
     "positive: expected behaviour on valid input",

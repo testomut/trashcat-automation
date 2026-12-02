@@ -41,6 +41,15 @@ class Character:
     def get_coins(self) -> int:
         return int(self._get("coins"))
 
+    def get_jump_length(self) -> float:
+        return float(self._get("jumpLength"))
+
+    def get_slide_length(self) -> float:
+        return float(self._get("slideLength"))
+
+    def get_z(self) -> float:
+        return self.driver.refresh(self._pivot()).world.z
+
     def is_jumping(self) -> bool:
         return bool(self._get("isJumping"))
 

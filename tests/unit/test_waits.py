@@ -58,3 +58,15 @@ def test_errors_before_success_are_tolerated() -> None:
         return answer
 
     assert wait_until(probe, timeout=5, interval=1, description="x", clock=clock, sleep=clock.sleep) == "Run!"
+
+
+def test_assertion_in_probe_ends_the_wait_at_once() -> None:
+    calls = []
+
+    def probe() -> int:
+        calls.append(1)
+        raise AssertionError("run paused")
+
+    with pytest.raises(AssertionError, match="run paused"):
+        wait_until(probe, timeout=5, interval=0, description="never")
+    assert len(calls) == 1

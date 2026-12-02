@@ -32,6 +32,21 @@ class Track:
     def get_speed(self) -> float:
         return float(self._get("speed"))
 
+    def get_multiplier(self) -> int:
+        return int(self._get("multiplier"))
+
+    def has_multiplier_modifier(self) -> bool:
+        """True while a power-up modifies the multiplier. The only one in the game is Score2Multiplier, which
+        doubles it (Consumable/Types/Score2Multiplier.cs adds to TrackManager.modifyMultiply)."""
+        return self._get("modifyMultiply") is not None
+
+    def get_speed_limits(self) -> tuple[float, float, int]:
+        """(minSpeed, maxSpeed, speedStep) as set on the TrackManager in the Main scene."""
+        return float(self._get("minSpeed")), float(self._get("maxSpeed")), int(self._get("speedStep"))
+
+    def get_speed_ratio(self) -> float:
+        return float(self._get("speedRatio"))
+
     def is_moving(self) -> bool:
         return bool(self._get("isMoving"))
 

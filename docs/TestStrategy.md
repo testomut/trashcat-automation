@@ -23,6 +23,28 @@ The suites follow that order.
 Polarity markers (`positive`, `negative`) and strategy markers (`user_input`, `component`) let any slice run on
 its own, for example `pytest --run-e2e -m "gameplay and negative"`.
 
+## Game rules, not tool features
+
+The gameplay and regression suites check the game's own rules, each with its source in the game code:
+
+| Rule | Where in the game | Test |
+|---|---|---|
+| A collision costs exactly one life, then 2 s of invincibility | `CharacterCollider.OnTriggerEnter` | GMP-020 |
+| Invincibility (cheat) ignores obstacles | `CharacterCollider.OnTriggerEnter`, `CheatInvincible` | GMP-021 |
+| A low barrier is cleared by a jump, a high one by a slide | `AllLaneObstacle` prefabs, `Jump`/`Slide` | GMP-022, GMP-023 |
+| Speed +0.2/s of game time up to maxSpeed; multiplier from speed | `TrackManager.Update` | GMP-024 |
+| Pause freezes the run | `GameState.Pause` | REG-001, REG-004 |
+| Coins go to the run and to the player's total, saved on leaving | `CharacterCollider`, `GameState.QuitToLoadout`, `PlayerData` | STA-002, STA-003 |
+
+The collision tests use real collisions. The character is brought to the target obstacle invincible and
+fast-forwarded. The game is then slowed to 5% speed and invincibility is switched off, so the game's collision
+rules decide the outcome.
+
+GMP-020 is the negative control for GMP-022 and GMP-023: the same barrier, without the jump, costs a life. A
+passing jump test therefore means the jump avoided a real collision, not that no collision was possible. This
+control caught a real problem in the first version of these tests. An AltTester 1.8 lookup by id silently
+failed, the "distance to the barrier" was never measured, and the jump test passed for the wrong reason.
+
 ## Expected results come from the game's sources
 
 Every expected value has a source in the TrashCat code, cited in a docstring or comment. Some examples:

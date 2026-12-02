@@ -25,6 +25,10 @@
   - E2E runs need an interactive desktop session where nothing steals focus. A Jenkins agent must run as a
     logged-in user, not as a service.
   - Setup resumes a run paused this way and logs a warning. Tests never do this.
+  - During this work, typing in the IDE while a test ran paused the game twice. The long-session test reported
+    it directly ("paused around FPS window 3 (focus loss...)") instead of measuring FPS on a paused game.
+- **Restart test.** STA-003 closes and restarts `TrashCat.exe` (`TRASHCAT_EXE`, Windows only) and skips with
+  the blocker when the path is not set.
 - **One AltTester connection on Lite.** Lite allows one app and one driver, and accepts connections only from
   127.0.0.1.
   - E2E tests run sequentially (`-n 0`).
@@ -56,6 +60,20 @@
 - Wall-clock timings include the AltTester round trip, a few milliseconds per call.
 - Budgets are assumptions, set with `PERF_MIN_FPS_RATIO` and `PERF_MAX_RUN_START_S`.
 
+## AltTester 1.8.2 specifics found on the live build
+
+- **Latency.** Every call takes 0.2-0.4 s of real time. Timing-critical steps (jump and slide at a barrier)
+  therefore run at time scale 0.05, which lands the input within a fraction of a metre.
+- **No direct lookup of runtime instances by id.** `By.ID` does not find obstacle instances, which have
+  negative instance ids. `ObstacleCourse` finds them in the obstacle list by id instead.
+- **Static writes report an error.** `set_static_property` on `PlayerData.instance.coins` changes the value but
+  returns "Specified cast is not valid". No test relies on it: the save test lets the game re-read its own file
+  with `PlayerData.Create()`.
+- **Floating origin.** The game moves the world back to the origin about every 100 m. Distances are always read
+  as obstacle minus character from the same moment, never as absolute positions over time.
+- **Scene values override script defaults.** The live build runs with minSpeed 10, maxSpeed 30, jumpLength 6 and
+  slideLength 7, where the scripts default to 5, 10, 2 and 2. Tests read these from the game.
+
 ## Component access
 
 - Two reads relied on AltTester reflection details: the protected field `m_CurrentLane`, and the dotted static
@@ -66,5 +84,5 @@
 
 ## Not covered
 
-Store, leaderboard, missions, settings, coin pickup, collisions, Android. These are listed as planned in
+Store, leaderboard, missions, settings, power-ups, patrolling obstacles (rat), Android. These are listed as planned in
 TestCoverageMatrix.md.

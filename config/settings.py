@@ -21,6 +21,7 @@ class Settings:
     wait_timeout: float
     platform: str
     artifacts_dir: Path
+    game_exe: Path | None = None  # needed only by tests that restart the game (TRASHCAT_EXE)
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Settings:
@@ -38,4 +39,5 @@ class Settings:
             wait_timeout=float(env.get("TRASHCAT_WAIT_TIMEOUT", "20")),
             platform=platform,
             artifacts_dir=Path(env.get("ARTIFACTS_DIR", str(ROOT / "artifacts"))),
+            game_exe=Path(env["TRASHCAT_EXE"]) if env.get("TRASHCAT_EXE") else None,
         )

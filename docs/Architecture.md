@@ -8,8 +8,9 @@ tests/*            what is checked: numbered steps, one case ID each, no tool ca
 fixtures/*         dependency injection: settings -> driver -> screens/components -> started_run
   |
 screens/*          Screen Objects: locators + domain actions (verify_displayed, press_*, get_*)
-components/*       Component Objects: Character, Track, PlayerInput (keyboard or swipe)
-services/*         setup and isolation through Unity globals (pause flags, frame counter)
+components/*       Component Objects: Character, Track, PlayerInput (keyboard or swipe),
+                   ObstacleCourse (brings the character to a chosen obstacle), PlayerProgress (saved data)
+services/*         GameSession (pause globals, frame counter), GameProcess (restart the game)
   |
 core/driver.py     GameDriver: abstract, tool-independent interface (no game knowledge)
 core/alttester_driver.py   the only module that imports `alttester`

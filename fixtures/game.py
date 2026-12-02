@@ -14,7 +14,9 @@ from dataclasses import dataclass
 import pytest
 
 from components.character import Character
+from components.obstacle_course import ObstacleCourse
 from components.player_input import PlayerInput, input_for
+from components.player_progress import PlayerProgress
 from components.track import Track
 from config.settings import Settings
 from core.driver import GameDriver
@@ -24,6 +26,7 @@ from screens.game_over_screen import GameOverScreen
 from screens.game_screen import GameScreen
 from screens.main_menu_screen import MainMenuScreen
 from screens.pause_menu_screen import PauseMenuScreen
+from services.game_process import GameProcess
 from services.game_session import GameSession
 from utils.steps import step
 
@@ -76,6 +79,23 @@ def game_over(driver: GameDriver, settings: Settings) -> GameOverScreen:
 @pytest.fixture
 def player(driver: GameDriver, settings: Settings) -> PlayerInput:
     return input_for(settings.platform, driver)
+
+
+@pytest.fixture
+def progress(driver: GameDriver) -> PlayerProgress:
+    return PlayerProgress(driver)
+
+
+@pytest.fixture
+def game_process(driver: GameDriver, settings: Settings) -> GameProcess:
+    if settings.game_exe is None:
+        pytest.skip("BLOCKED: set TRASHCAT_EXE to the instrumented TrashCat.exe to run restart tests")
+    return GameProcess(settings.game_exe, driver, settings.connect_timeout)
+
+
+@pytest.fixture
+def course(driver: GameDriver, character: Character, track: Track, settings: Settings) -> ObstacleCourse:
+    return ObstacleCourse(driver, character, track, settings.wait_timeout)
 
 
 @pytest.fixture

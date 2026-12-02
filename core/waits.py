@@ -24,7 +24,8 @@ def wait_until(
     """Call `probe` until `predicate(value)` holds; return that value.
 
     Exceptions from `probe` count as "not yet" (an object may not exist while a scene loads), but the last one
-    is kept and reported, so a real error is not hidden behind a bare timeout.
+    is kept and reported, so a real error is not hidden behind a bare timeout. AssertionError is the exception:
+    a probe raises it for a state that will not fix itself, and it ends the wait at once.
     """
     deadline = clock() + timeout
     last_value: object = None
@@ -37,6 +38,8 @@ def wait_until(
             if predicate(value):
                 return value
             last_value, last_error = value, None
+        except AssertionError:
+            raise  # a broken invariant (e.g. the run got paused) is a failure, not "not yet"
         except Exception as exc:
             last_error = exc
         if clock() >= deadline:
@@ -44,4 +47,28 @@ def wait_until(
             raise GameWaitTimeoutError(
                 f"Timed out after {timeout:.1f}s ({attempts} attempts) waiting for {description}; {detail}"
             ) from last_error
+        sleep(interval)
+
+
+def hold(
+    probe: Callable[[], T],
+    predicate: Callable[[T], bool],
+    *,
+    duration: float,
+    interval: float = 0.2,
+    description: str,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> T:
+    """Check that `predicate(probe())` stays true for `duration` seconds; fail on the first value that breaks it.
+
+    This is for "nothing must happen" rules (no score during pause, no second life lost). The duration is the
+    observation window the rule is checked over, not a guess at when the game is ready.
+    """
+    deadline = clock() + duration
+    while True:
+        value = probe()
+        assert predicate(value), f"Failed to hold {description}! Actual: {value!r}"
+        if clock() >= deadline:
+            return value
         sleep(interval)

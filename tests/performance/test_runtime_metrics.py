@@ -64,3 +64,44 @@ def test_time_from_run_tap_to_movement(
         assert elapsed <= MAX_RUN_START_S, (
             f"Failed to compare run start time! Expected: <= {MAX_RUN_START_S} s, Actual: {elapsed:.2f} s"
         )
+
+
+LONG_SESSION_S = float(os.environ.get("PERF_LONG_SESSION_S", "120"))
+MAX_DEGRADATION = float(os.environ.get("PERF_MAX_DEGRADATION", "0.1"))
+CHECKPOINT_S = 30.0
+
+
+def _verify_still_running(run: Run, session: GameSession, window: int) -> None:
+    """A paused run renders at full frame rate, so an FPS window taken while paused would be meaningless."""
+    assert not session.is_paused(), (
+        f"Run was paused around FPS window {window} (focus loss on the test machine? see KnownLimitations)"
+    )
+    assert run.track.is_moving(), f"Failed to compare TrackManager.isMoving at window {window}! Expected: True"
+
+
+@pytest.mark.long
+@pytest.mark.case_id("PRF-003")
+def test_long_session_keeps_frame_rate(started_run: Run, session: GameSession) -> None:
+    """PRF-003 A long run (speed rising to max, segments spawned and recycled) does not degrade the frame rate"""
+    with step("1. Read the game's target frame rate and measure the first window"):
+        target = session.get_target_frame_rate()
+        first = session.measure_frame_rate(FPS_WINDOW_S)
+    samples = [first]
+    with step(f"2. Keep running for {LONG_SESSION_S:.0f} s, measuring a window every {CHECKPOINT_S:.0f} s"):
+        started = time.monotonic()
+        while time.monotonic() - started < LONG_SESSION_S:
+            time.sleep(max(0.0, CHECKPOINT_S - FPS_WINDOW_S))  # the run itself is the load under test
+            _verify_still_running(started_run, session, len(samples))
+            samples.append(session.measure_frame_rate(FPS_WINDOW_S))
+            _verify_still_running(started_run, session, len(samples))
+        print("FPS windows: " + ", ".join(f"{s:.1f}" for s in samples))
+    with step("3. The run is still going and the last window is within the degradation budget of the first"):
+        assert started_run.track.is_moving(), "Failed to compare TrackManager.isMoving! Expected: True"
+        last, floor = samples[-1], min(samples)
+        assert last >= first * (1 - MAX_DEGRADATION), (
+            f"Failed to compare FPS degradation! Expected: last >= {first * (1 - MAX_DEGRADATION):.1f} "
+            f"(first {first:.1f} - {MAX_DEGRADATION:.0%}), Actual: {last:.1f}; windows {samples}"
+        )
+        assert floor >= target * MIN_FPS_RATIO, (
+            f"Failed to compare lowest FPS window! Expected: >= {target * MIN_FPS_RATIO:.1f}, Actual: {floor:.1f}"
+        )

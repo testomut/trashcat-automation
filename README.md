@@ -66,8 +66,17 @@ See the [coverage matrix](docs/TestCoverageMatrix.md) for each case. Summary:
 
 | | Count | State |
 |---|---|---|
-| Offline unit tests | 18 | executed: **18 passed** (with driver 2.3.0 and 1.8.2) |
-| e2e tests (smoke 3, gameplay 8, regression 7, performance 2) | 20 | executed on a live Windows build: **20 passed** |
+| Offline unit tests | 19 | executed: **19 passed** |
+| e2e tests (smoke 3, gameplay 13, regression 10, performance 3) | 29 | executed on a live Windows build: **29 passed** (details and run history in the matrix) |
+
+The gameplay and regression suites check the game's rules, not only that the tool can drive it:
+- collisions cost exactly one life, and invincibility prevents that;
+- a jump clears a low barrier and a slide passes under a high one, both against real collisions, with a
+  negative control;
+- speed grows by the game's formula;
+- pause freezes distance and score;
+- collected coins are credited and saved, and they survive a restart of the game;
+- a 2-minute session shows no frame-rate degradation.
 
 The executed runs use **AltTester SDK 1.8.2**, which needs no licence because its server runs inside the game.
 SDK 2.x needs an AltTester Server licence key, which has been requested. The framework supports both lines and
