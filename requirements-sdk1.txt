@@ -1,0 +1,7 @@
+# Same as requirements.txt but with the AltTester 1.x driver, for builds instrumented with SDK 1.8.2
+AltTester-Driver==1.8.2
+pytest>=8.3,<9
+pytest-xdist>=3.6,<4
+pytest-timeout>=2.3,<3
+python-dotenv>=1.0,<2
+allure-pytest>=2.13,<3

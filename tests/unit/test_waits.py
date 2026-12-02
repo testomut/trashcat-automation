@@ -1,0 +1,60 @@
+"""Offline checks of the polling helper: it returns as soon as the condition holds, and on timeout it reports
+the last value or the last error instead of hiding it."""
+
+from __future__ import annotations
+
+import pytest
+
+from core.exceptions import GameWaitTimeoutError
+from core.waits import wait_until
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
+def test_returns_first_value_that_matches() -> None:
+    clock = FakeClock()
+    values = iter(["Loading...", "Loading...", "Run!"])
+    result = wait_until(lambda: next(values), lambda v: v == "Run!", timeout=5, interval=1,
+                        description="run text", clock=clock, sleep=clock.sleep)
+    assert result == "Run!"
+    assert clock.now == 2, f"Failed to compare elapsed polling time! Expected: 2, Actual: {clock.now}"
+
+
+def test_timeout_reports_last_value() -> None:
+    clock = FakeClock()
+    with pytest.raises(GameWaitTimeoutError, match=r"last value: 'Loading\.\.\.'"):
+        wait_until(lambda: "Loading...", lambda v: v == "Run!", timeout=1, interval=0.5,
+                   description="run text", clock=clock, sleep=clock.sleep)
+
+
+def test_timeout_reports_last_error_and_chains_it() -> None:
+    clock = FakeClock()
+
+    def broken() -> str:
+        raise RuntimeError("socket closed")
+
+    with pytest.raises(GameWaitTimeoutError, match="socket closed") as info:
+        wait_until(broken, timeout=1, interval=0.5, description="anything", clock=clock, sleep=clock.sleep)
+    assert isinstance(info.value.__cause__, RuntimeError)
+
+
+def test_errors_before_success_are_tolerated() -> None:
+    clock = FakeClock()
+    answers: list[object] = [RuntimeError("not loaded"), "Run!"]
+
+    def probe() -> object:
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    assert wait_until(probe, timeout=5, interval=1, description="x", clock=clock, sleep=clock.sleep) == "Run!"

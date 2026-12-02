@@ -1,0 +1,39 @@
+# Not an installable package: dependencies live in requirements*.txt
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+timeout = 300
+markers = [
+    "e2e: needs a running instrumented TrashCat build and AltTester Server (opt-in with --run-e2e)",
+    "smoke: minimal end-to-end health of the game",
+    "gameplay: game mechanics",
+    "regression: full regression set",
+    "ui: menus, HUD and screens",
+    "state: saved data and state isolation",
+    "performance: performance probes",
+    "user_input: drives the game only through real input events (keys, taps, swipes)",
+    "component: prepares or checks state through Unity component properties and methods",
+    "positive: expected behaviour on valid input",
+    "negative: behaviour on invalid or hostile input",
+    "case_id(id): stable test case identifier from docs/TestCoverageMatrix.md",
+]
+
+[tool.ruff]
+line-length = 115
+target-version = "py310"
+extend-exclude = ["artifacts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "PT", "RUF"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+ignore_missing_imports = true
+exclude = ["artifacts/"]
+
+[[tool.mypy.overrides]]
+module = ["tests.*", "fixtures.*", "conftest"]
+disallow_untyped_decorators = false

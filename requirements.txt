@@ -1,0 +1,7 @@
+# Driver must match the AltTester Unity SDK in the build (trashcat@master submodule: 2.3.0).
+AltTester-Driver==2.3.0
+pytest>=8.3,<9
+pytest-xdist>=3.6,<4
+pytest-timeout>=2.3,<3
+python-dotenv>=1.0,<2
+allure-pytest>=2.13,<3
