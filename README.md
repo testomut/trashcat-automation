@@ -11,6 +11,8 @@ with AltTester, Python and pytest. The tests cover:
 
 A Jenkins pipeline and Allure reports are included.
 
+**Allure report of the last full run (48/48): https://testomut.github.io/trashcat-automation/**
+
 | Document | What it covers |
 |---|---|
 | [Architecture](docs/Architecture.md) | layers, the GameDriver abstraction, how a test runs |

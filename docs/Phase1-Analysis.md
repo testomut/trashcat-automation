@@ -78,7 +78,10 @@ TrashCat is Unity's "Endless Runner" sample with the tutorial removed. Scenes: `
 The bundled 2.3.0 driver's `_check_server_version` only recognises 2.2 and 1.0, so it logs a harmless
 "Version mismatch" warning against a 2.3 server. This is an upstream bug, not a real mismatch.
 
-## 4. Local environment (this machine)
+## 4. Local environment (this machine, at the start of Phase 1)
+
+Later in the day Unity 2021.3.45f2 and AltTester Desktop 2.4.1 were installed and the game was built. See
+section 8 for the current state.
 
 | Tool | State |
 |---|---|
@@ -131,11 +134,9 @@ The bundled 2.3.0 driver's `_check_server_version` only recognises 2.2 and 1.0, 
 | 7 | performance probes that the tools really support; Android (background/foreground, resolutions) if a device exists | yes + device |
 | 8 | refactor, README, Architecture, TestStrategy, TestCoverageMatrix, KnownLimitations, Licensing, AIUsage | no |
 
-## 8. Status of tests (honest split)
+## 8. Status of tests
 
-| Test | Implemented | Executed against the game |
-|---|---|---|
-| Unit: waits, screens (fake driver), settings, adapter connection errors (12) | yes | **yes, offline: 12 passed** |
-| SMK-000 connection probe | yes | **no** (no build yet) |
-| SMK-001 start screen displayed | yes | **no** |
-| SMK-002 start button opens main menu | yes | **no** |
+This section first recorded that the smoke tests were implemented but not yet executed. They have since been
+executed. The current, maintained status of every test is in [TestCoverageMatrix.md](TestCoverageMatrix.md).
+In short, all 29 e2e tests and 19 unit tests passed on a live Windows build with AltTester SDK 1.8.2, and the
+run history is in that file.
