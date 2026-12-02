@@ -11,7 +11,7 @@ with AltTester, Python and pytest. The tests cover:
 
 A Jenkins pipeline and Allure reports are included.
 
-**Allure report of the last full run (48/48): https://testomut.github.io/trashcat-automation/**
+**Allure report of the last full run (53/53: 23 unit + 30 e2e): https://testomut.github.io/trashcat-automation/**
 
 | Document | What it covers |
 |---|---|
@@ -59,8 +59,8 @@ To build the instrumented game, use Unity 2021.3.45f2 and
 [`scripts/build_trashcat_windows.sh`](scripts/build_trashcat_windows.sh). The script repeats the game's own CI
 steps and does not change the game's code.
 
-Run e2e tests sequentially and keep the game window in focus. One AltTester Lite connection drives one game,
-and the game pauses itself when it loses focus.
+Run e2e tests sequentially and do not switch windows during the run. One AltTester Lite connection drives one
+game, and the game pauses itself when focus changes. A test that fails on a paused game says so in its report.
 
 ## Status
 
@@ -68,17 +68,18 @@ See the [coverage matrix](docs/TestCoverageMatrix.md) for each case. Summary:
 
 | | Count | State |
 |---|---|---|
-| Offline unit tests | 19 | executed: **19 passed** |
-| e2e tests (smoke 3, gameplay 13, regression 10, performance 3) | 29 | executed on a live Windows build: **29 passed** (details and run history in the matrix) |
+| Offline unit tests | 23 | executed: **23 passed** |
+| e2e tests (smoke 3, gameplay 14, regression 10, performance 3) | 30 | executed on a live Windows build: **30 passed** in the final full run; every test also passed in reversed order, changed tests 3+ times (run history in the matrix) |
 
 The gameplay and regression suites check the game's rules, not only that the tool can drive it:
-- collisions cost exactly one life, and invincibility prevents that;
+- a collision costs exactly one life, and the game's own post-hit invincibility protects for its whole window;
 - a jump clears a low barrier and a slide passes under a high one, both against real collisions, with a
   negative control;
-- speed grows by the game's formula;
+- speed grows by the game's formula, and the x2 power-up bought in the shop doubles the multiplier for 10 s;
 - pause freezes distance and score;
-- collected coins are credited and saved, and they survive a restart of the game;
-- a 2-minute session shows no frame-rate degradation.
+- collected coins are credited and saved; coins and spent premium survive a restart of the game (save file isolated);
+- frame rate is measured in back-to-back ~1 s windows (average, slowest window); a 2-minute endurance run
+  (marker `long`) shows no degradation.
 
 The executed runs use **AltTester SDK 1.8.2**, which needs no licence because its server runs inside the game.
 SDK 2.x needs an AltTester Server licence key, which has been requested. The framework supports both lines and

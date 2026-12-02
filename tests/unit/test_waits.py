@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 from core.exceptions import GameWaitTimeoutError
-from core.waits import wait_until
+from core.waits import hold_while, wait_until
 
 
 class FakeClock:
@@ -70,3 +70,24 @@ def test_assertion_in_probe_ends_the_wait_at_once() -> None:
     with pytest.raises(AssertionError, match="run paused"):
         wait_until(probe, timeout=5, interval=0, description="never")
     assert len(calls) == 1
+
+
+def test_hold_while_checks_invariant_until_condition_ends() -> None:
+    states = iter([True, True, False])
+    checks = hold_while(lambda: next(states), lambda: True, timeout=5, interval=0, description="window")
+    assert checks == 2
+
+
+def test_hold_while_fails_when_invariant_breaks() -> None:
+    lives = iter([2, 1])
+    with pytest.raises(AssertionError, match="broken at check 2"):
+        hold_while(lambda: True, lambda: next(lives) == 2, timeout=5, interval=0, description="lives == 2")
+
+
+def test_hold_while_fails_when_condition_never_ends() -> None:
+    clock = iter([0.0, 10.0, 20.0])
+    with pytest.raises(GameWaitTimeoutError, match="still held"):
+        hold_while(
+            lambda: True, lambda: True, timeout=5, interval=0, description="window",
+            clock=lambda: next(clock), sleep=lambda _: None,
+        )

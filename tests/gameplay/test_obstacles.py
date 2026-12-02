@@ -20,9 +20,10 @@ from __future__ import annotations
 import pytest
 
 from components.obstacle_course import ObstacleCourse
-from core.waits import hold, wait_until
+from core.driver import GameDriver
+from core.waits import hold_while
 from fixtures.game import Run
-from models.trashcat import MAX_LIVES, POST_HIT_INVINCIBLE_S, Obstacles
+from models.trashcat import MAX_LIVES, POST_HIT_INVINCIBLE_S, Obstacles, StaticTypes
 from utils.steps import step
 
 pytestmark = [pytest.mark.e2e, pytest.mark.gameplay]
@@ -31,6 +32,12 @@ JUMP_POINT = 0.5  # fraction of the jump length at which the barrier is passed (
 SLIDE_POINT = 0.3  # fraction of the slide length: sliding is on well before the barrier
 TOLERANCE = 0.08  # +- fraction of the length the frozen stop may miss by
 ACTION_TIMEOUT = 5.0
+WINDOW_TIME_SCALE = 0.25
+WINDOW_TOLERANCE_S = 0.5
+
+
+def _game_time(driver: GameDriver) -> float:
+    return float(driver.get_static_property(StaticTypes.TIME, "time"))
 
 
 def _verify_lives(run: Run, expected: int) -> None:
@@ -40,28 +47,36 @@ def _verify_lives(run: Run, expected: int) -> None:
 
 @pytest.mark.negative
 @pytest.mark.case_id("GMP-020")
-def test_collision_costs_exactly_one_life(started_run: Run, course: ObstacleCourse) -> None:
-    """GMP-020 Running into an obstacle costs exactly one life"""
+def test_collision_costs_exactly_one_life(started_run: Run, course: ObstacleCourse, driver: GameDriver) -> None:
+    """GMP-020 An obstacle hit costs exactly one life; the game's own post-hit invincibility then protects"""
     with step("1. Bring the character to a low barrier without invincibility"):
         barrier = course.approach(Obstacles.LOW_BARRIER)
-    with step("2. Run into it without jumping: one life is lost"):
+    with step("2. Run into it without jumping: exactly one life is lost (game frozen right after)"):
         course.resume()
         course.wait_until_passed(barrier)
-        wait_until(
-            started_run.character.get_life,
-            lambda lives: lives < MAX_LIVES,
-            timeout=10,
-            description="a life to be lost on impact",
-        )
         _verify_lives(started_run, MAX_LIVES - 1)
-    with step("3. No second life is taken by the same impact (checked past the post-hit window)"):
-        started_run.character.set_invincible(True)  # setup: keep later obstacles out of the observation
-        course.resume(1.0)
-        hold(
-            started_run.character.get_life,
-            lambda lives: lives == MAX_LIVES - 1,
-            duration=POST_HIT_INVINCIBLE_S + 1,
-            description=f"lives == {MAX_LIVES - 1} after one impact",
+    with step("3. The game itself (not the test cheat) made the character invincible after the hit"):
+        assert started_run.character.is_hit_invincible(), (
+            "Failed to compare CharacterCollider.m_Invincible after a hit! Expected: True"
+        )
+    with step(f"4. Through the whole post-hit window ({POST_HIT_INVINCIBLE_S} s of game time) no life is lost"):
+        # Slow motion makes the end of the window observable within ~0.1 s of game time; the game is frozen as
+        # soon as the window ends, so obstacles after it (which may legitimately hit) are not part of the check.
+        started = _game_time(driver)
+        course.resume(WINDOW_TIME_SCALE)
+        hold_while(
+            started_run.character.is_hit_invincible,
+            lambda: started_run.character.get_life() == MAX_LIVES - 1,
+            timeout=POST_HIT_INVINCIBLE_S / WINDOW_TIME_SCALE + 10,
+            description=f"lives == {MAX_LIVES - 1} while the post-hit window lasts",
+        )
+        driver.set_time_scale(0.0)
+        window = _game_time(driver) - started
+        _verify_lives(started_run, MAX_LIVES - 1)
+    with step("5. The window ended after about its documented length"):
+        assert window <= POST_HIT_INVINCIBLE_S + WINDOW_TOLERANCE_S, (
+            f"Failed to compare post-hit invincibility length! Expected: <= {POST_HIT_INVINCIBLE_S} s "
+            f"(+{WINDOW_TOLERANCE_S} s for reads), Actual: {window:.2f} s"
         )
 
 

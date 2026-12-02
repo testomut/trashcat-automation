@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from core.driver import GameDriver
@@ -39,6 +40,12 @@ class Track:
         """True while a power-up modifies the multiplier. The only one in the game is Score2Multiplier, which
         doubles it (Consumable/Types/Score2Multiplier.cs adds to TrackManager.modifyMultiply)."""
         return self._get("modifyMultiply") is not None
+
+    def expected_multiplier(self, speed: float, doubled: bool) -> int:
+        """TrackManager.Update: 1 + floor((speed - min) / (max - min) * speedStep), x2 per Score2 power-up."""
+        lo, hi, steps = self.get_speed_limits()
+        base = 1 + math.floor((speed - lo) / (hi - lo) * steps)
+        return base * 2 if doubled else base
 
     def get_speed_limits(self) -> tuple[float, float, int]:
         """(minSpeed, maxSpeed, speedStep) as set on the TrackManager in the Main scene."""

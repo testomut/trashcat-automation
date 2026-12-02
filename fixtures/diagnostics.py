@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from core.driver import GameDriver
+from models.game import by_path
 
 log = logging.getLogger(__name__)
 
@@ -30,10 +31,21 @@ def _safe_name(nodeid: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", nodeid)[-150:]
 
 
+PAUSE_MENU = by_path("//UICamera/Game/PauseMenu")
+
+
 def collect_failure_artifacts(driver: GameDriver, out_dir: Path) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     state: dict[str, Any] = {}
-    for key, probe in (("current_scene", driver.current_scene), ("loaded_scenes", driver.loaded_scenes)):
+    probes: tuple[tuple[str, Any], ...] = (
+        ("current_scene", driver.current_scene),
+        ("loaded_scenes", driver.loaded_scenes),
+        ("time_scale", driver.get_time_scale),
+        # A paused run (pause menu shown) that no test step paused is almost always the game losing window focus
+        # on the test machine (GameState.OnApplicationFocus): an environment event, see KnownLimitations.
+        ("pause_menu_shown", lambda: bool(driver.find_all(PAUSE_MENU))),
+    )
+    for key, probe in probes:
         try:
             state[key] = probe()
         except Exception as exc:
@@ -60,6 +72,10 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) ->
     base = settings.artifacts_dir if settings else Path("artifacts")
     out_dir = base / "failures" / _safe_name(item.nodeid)
     state = collect_failure_artifacts(driver, out_dir)
+    if state.get("pause_menu_shown") is True:
+        report.sections.append(
+            ("game state", "Game was PAUSED when the test failed (pause menu shown): likely focus loss")
+        )
     if allure is not None:
         allure.attach(json.dumps(state, indent=2), "game state", allure.attachment_type.JSON)
         shot = out_dir / "screenshot.png"

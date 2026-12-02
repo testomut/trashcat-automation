@@ -72,3 +72,29 @@ def hold(
         if clock() >= deadline:
             return value
         sleep(interval)
+
+
+def hold_while(
+    condition: Callable[[], bool],
+    invariant: Callable[[], bool],
+    *,
+    timeout: float,
+    interval: float = 0.1,
+    description: str,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> int:
+    """Check `invariant()` on every poll for as long as `condition()` is true; return the number of checks.
+
+    For rules bounded by a game state rather than a fixed time (no life lost while the post-hit invincibility
+    lasts). Fails if the invariant breaks, or if the condition never ends within `timeout`.
+    """
+    deadline = clock() + timeout
+    checks = 0
+    while condition():
+        checks += 1
+        assert invariant(), f"Failed to hold {description} (broken at check {checks})"
+        if clock() >= deadline:
+            raise GameWaitTimeoutError(f"{description}: the condition still held after {timeout:.1f}s")
+        sleep(interval)
+    return checks

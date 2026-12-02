@@ -27,6 +27,9 @@
   - Setup resumes a run paused this way and logs a warning. Tests never do this.
   - During this work, typing in the IDE while a test ran paused the game twice. The long-session test reported
     it directly ("paused around FPS window 3 (focus loss...)") instead of measuring FPS on a paused game.
+  - In the review run A (2026-12-02), GMP-024 failed on a run paused this way while no window had focus. The
+    next three runs, with the PC left alone, passed. A focus-loss failure is environmental: it is reported, not
+    retried.
 - **Restart test.** STA-003 closes and restarts `TrashCat.exe` (`TRASHCAT_EXE`, Windows only) and skips with
   the blocker when the path is not set.
 - **One AltTester connection on Lite.** Lite allows one app and one driver, and accepts connections only from
@@ -50,15 +53,28 @@
 
 ## Measurements
 
+What is and is not measured:
+
+| Metric | How | Limit |
+|---|---|---|
+| Average FPS per ~1 s window | `Time.frameCount` delta over wall-clock time, back-to-back windows | exact per window; windows have no gaps |
+| Slowest window (minimum FPS over ~1 s) | min of the windows | a dip shorter than a window is averaged in |
+| Frame time | `Time.unscaledDeltaTime`, one frame sampled per window | **sampled**: a single long frame between two samples is not seen |
+| True per-frame minimum FPS, frame-time percentiles | not measured | needs a recorder inside the build (e.g. a test-only component logging every frame) |
+| Memory, CPU, GPU | not measured | no API in AltTester; needs Unity Profiler or OS counters |
+
 - AltTester has no FPS, memory or CPU API.
-  - PRF-001 computes the average FPS from Unity's `Time.frameCount` over a wall-clock window. It does not see
-    frame-time spikes.
+  - PRF-001 and PRF-003 compute FPS from Unity's `Time.frameCount` in back-to-back windows (table above). A
+    spike shorter than a window is averaged in; the sampled frame time catches it only if that frame is sampled.
   - Memory and CPU are not measured.
 - The game caps itself at 30 FPS: `MusicPlayer.Start` sets `Application.targetFrameRate = 30`. The FPS budget is
   therefore relative: 90% of the target, read live from `Application.targetFrameRate`. An absolute 30 would sit
   exactly on the cap. The first live run measured 30.1 FPS, which is how this was found.
-- Wall-clock timings include the AltTester round trip, a few milliseconds per call.
-- Budgets are assumptions, set with `PERF_MIN_FPS_RATIO` and `PERF_MAX_RUN_START_S`.
+- Wall-clock timings include the AltTester round trip: with SDK 1.8.2 a call takes about 0.2-0.4 s, so a ~1 s
+  window is closer to 1.5 s (the 120 s endurance run gave 80 windows). FPS per window is still exact, because it
+  is frames divided by the window's own measured length.
+- Budgets are assumptions, set with `PERF_AVG_FPS_RATIO`, `PERF_MIN_FPS_RATIO`, `PERF_MAX_SAMPLED_FRAME_S`,
+  `PERF_MAX_DEGRADATION` and `PERF_MAX_RUN_START_S`; durations with `PERF_SHORT_S` and `PERF_ENDURANCE_S`.
 
 ## AltTester 1.8.2 specifics found on the live build
 
@@ -82,7 +98,28 @@
   looks it up with `include_inactive=True`. The first live run found this: every run-based test failed in setup
   until it was fixed.
 
+## Test data isolation
+
+- Runs change the save file: coins, premium, power-ups and purchases are written to `save.bin`.
+- Tests that check saved values (STA-002, STA-003, GMP-025) back the file up and restore it afterwards. The
+  running game then re-reads it (`isolated_save` fixture). After GMP-025 the save was verified to be back at its
+  pre-test coins and power-ups.
+- Other tests do not depend on saved values. They still add coins to the save during a session.
+- During development, one manual experiment wrote 12345 coins into the game's memory, and a later run saved
+  them. The local test save has had a large coin balance since then. No test depends on the absolute balance,
+  and GMP-025 asserts a precondition of at least 750 coins.
+
+## Jenkins
+
+- The Jenkinsfile selects the SDK line (`ALTTESTER_SDK`): 1.8.2 installs `requirements-sdk1.txt` and starts only
+  the game; 2.3.0 installs `requirements.txt` and also starts AltTester Desktop. `RUN_LONG` adds the endurance
+  and restart tests.
+- It has **not** been executed on a Jenkins instance, and its syntax has not been checked by a Jenkins linter.
+  Docker was not running on the development machine, and the e2e stages need a Windows agent with an
+  interactive desktop.
+
 ## Not covered
 
-Store, leaderboard, missions, settings, power-ups, patrolling obstacles (rat), Android. These are listed as planned in
+Leaderboard, missions, settings, the store beyond buying x2 (other items, refusal without enough coins),
+power-ups other than x2 (magnet, invincibility, life), patrolling obstacles (rat), Android. These are listed as planned in
 TestCoverageMatrix.md.

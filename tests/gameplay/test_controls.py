@@ -19,6 +19,7 @@ pytestmark = [pytest.mark.e2e, pytest.mark.gameplay, pytest.mark.user_input]
 
 SLOW_MOTION = 0.3
 ACTION_TIMEOUT = 3.0
+ACTION_END_TIMEOUT = 15.0  # ~7-8 m of track at slow motion
 
 
 @pytest.mark.positive
@@ -49,15 +50,21 @@ def test_player_changes_lanes_left_and_right(started_run: Run) -> None:
 @pytest.mark.negative
 @pytest.mark.case_id("GMP-003")
 def test_player_cannot_leave_the_track(started_run: Run) -> None:
-    """GMP-003 A move past the outer lane is ignored (ChangeLane keeps the lane in 0..2)"""
-    with step("1. Go to the left lane"):
+    """GMP-003 A move past either outer lane is ignored (ChangeLane keeps the lane in 0..2)"""
+    with step("1. Go to the left lane, press left again at the edge, then right once"):
         started_run.player.move_left()
         started_run.character.verify_lane(LANE_LEFT)
-    with step("2. Press left again at the edge, then right once"):
         started_run.player.move_left()
         started_run.player.move_right()
-    with step("3. The character is in the middle lane, so the extra left move was ignored"):
+    with step("2. The character is in the middle lane, so the extra left move was ignored"):
         # Had the edge move been accepted (lane -1), the right move would end in lane 0, not 1.
+        started_run.character.verify_lane(LANE_MIDDLE)
+    with step("3. Go to the right lane, press right again at the edge, then left once"):
+        started_run.player.move_right()
+        started_run.character.verify_lane(LANE_RIGHT)
+        started_run.player.move_right()
+        started_run.player.move_left()
+    with step("4. The character is in the middle lane, so the extra right move was ignored"):
         started_run.character.verify_lane(LANE_MIDDLE)
 
 
@@ -70,6 +77,9 @@ def test_player_jumps(started_run: Run, driver: GameDriver) -> None:
     with step("2. Jump"):
         started_run.player.jump()
         started_run.character.wait_until_jumping(ACTION_TIMEOUT)
+    with step("3. The jump ends by itself (its length is a distance) and the character runs on"):
+        started_run.character.wait_until_landed(ACTION_END_TIMEOUT)
+        assert started_run.track.is_moving(), "Failed to compare TrackManager.isMoving! Expected: True"
 
 
 @pytest.mark.positive
@@ -81,3 +91,6 @@ def test_player_slides(started_run: Run, driver: GameDriver) -> None:
     with step("2. Slide"):
         started_run.player.slide()
         started_run.character.wait_until_sliding(ACTION_TIMEOUT)
+    with step("3. The slide ends by itself (its length is a distance) and the character runs on"):
+        started_run.character.wait_until_slide_ends(ACTION_END_TIMEOUT)
+        assert started_run.track.is_moving(), "Failed to compare TrackManager.isMoving! Expected: True"

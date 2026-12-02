@@ -10,7 +10,7 @@ from typing import Any
 
 from core.driver import GameDriver
 from core.waits import wait_until
-from models.game import GameObject, by_name
+from models.game import By, GameObject, Locator, by_name
 from models.trashcat import Components
 
 
@@ -50,6 +50,12 @@ class Character:
     def get_z(self) -> float:
         return self.driver.refresh(self._pivot()).world.z
 
+    def is_hit_invincible(self) -> bool:
+        """The game's own post-hit invincibility (CharacterCollider.m_Invincible, set for 2 s of game time by
+        SetInvincible after a non-fatal hit). Not the test cheat (CheatInvincible)."""
+        collider = self.driver.find(Locator(By.COMPONENT, Components.CHARACTER_COLLIDER.name))
+        return bool(self.driver.get_property(collider, Components.CHARACTER_COLLIDER, "m_Invincible"))
+
     def is_jumping(self) -> bool:
         return bool(self._get("isJumping"))
 
@@ -68,6 +74,12 @@ class Character:
 
     def wait_until_sliding(self, timeout: float) -> None:
         wait_until(self.is_sliding, timeout=timeout, interval=0.05, description="isSliding")
+
+    def wait_until_landed(self, timeout: float) -> None:
+        wait_until(self.is_jumping, lambda jumping: not jumping, timeout=timeout, description="jump to end")
+
+    def wait_until_slide_ends(self, timeout: float) -> None:
+        wait_until(self.is_sliding, lambda sliding: not sliding, timeout=timeout, description="slide to end")
 
     # --- setup (component strategy; never replaces the user input under test) ---------------------------
     def set_invincible(self, value: bool) -> None:

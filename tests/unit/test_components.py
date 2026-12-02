@@ -10,7 +10,7 @@ from components.player_input import KeyboardInput, SwipeInput, input_for
 from core.exceptions import GameWaitTimeoutError
 from models.game import By, Key, Locator, by_path
 from models.trashcat import Components, StaticTypes
-from services.game_session import GameSession
+from services.game_session import FrameStats, GameSession
 from tests.unit.fakes import FakeGameDriver
 
 
@@ -59,3 +59,10 @@ def test_reset_globals_unpauses_audio_and_time() -> None:
     GameSession(driver).reset_globals()
     assert driver.statics[(StaticTypes.AUDIO_LISTENER.name, "pause")] is False
     assert driver.get_time_scale() == 1.0
+
+
+def test_frame_stats_summary_uses_slowest_window() -> None:
+    stats = FrameStats(windows=[30.0, 29.0, 18.0, 30.0], frame_times=[0.033, 0.05])
+    assert stats.min_fps == 18.0
+    assert stats.percentile_fps(5) == 18.0
+    assert "max_sampled_frame_ms=50" in stats.summary()

@@ -1,11 +1,14 @@
-"""Coins collected in a run are credited to the player and survive saving and a game restart.
+"""Coins and premium currency changed in a run are credited, saved, and survive a restart of the game.
 
 Rules (Assets/Scripts): CharacterCollider.OnTriggerEnter adds every picked coin to both the run counter
-(CharacterInputController.coins) and the player's total (PlayerData.instance.coins); leaving a run through the
-pause menu calls PlayerData.Save() (GameState.QuitToLoadout); at start the game reads save.bin
+(CharacterInputController.coins) and the player's total (PlayerData.instance.coins); the another-chance popup
+spends 3 premium for a second life (GameState.PremiumForLife: premium -= 3, then SecondWind); leaving a run
+through the pause menu calls PlayerData.Save() (GameState.QuitToLoadout); at start the game reads save.bin
 (PlayerData.Create).
 
-The coins are collected by really running (invincible, fast-forward); the run is left with real taps.
+Both balances are changed by game actions (running over coins, tapping the premium button), so the restart
+check compares values that are known to differ from the starting save. The save file is isolated: backed up
+before and restored after each test.
 """
 
 from __future__ import annotations
@@ -17,11 +20,14 @@ from components.player_progress import PlayerProgress
 from components.track import Track
 from core.driver import GameDriver
 from core.waits import wait_until
+from models.trashcat import PREMIUM_FOR_SECOND_LIFE
+from screens.death_popup_screen import DeathPopupScreen
 from screens.game_screen import GameScreen
 from screens.main_menu_screen import MainMenuScreen
 from screens.pause_menu_screen import PauseMenuScreen
 from services.game_process import GameProcess
 from services.game_session import GameSession
+from services.save_data import SaveData
 from utils.steps import step
 
 pytestmark = [pytest.mark.e2e, pytest.mark.regression, pytest.mark.state, pytest.mark.positive]
@@ -67,6 +73,7 @@ def menu_with_disk_state(session: GameSession, main_menu: MainMenuScreen, progre
 
 @pytest.mark.case_id("STA-002")
 def test_collected_coins_are_credited_and_saved(
+    isolated_save: SaveData,
     menu_with_disk_state: int,
     driver: GameDriver,
     session: GameSession,
@@ -99,6 +106,7 @@ def test_collected_coins_are_credited_and_saved(
 @pytest.mark.long
 @pytest.mark.case_id("STA-003")
 def test_progress_survives_game_restart(
+    isolated_save: SaveData,
     menu_with_disk_state: int,
     driver: GameDriver,
     session: GameSession,
@@ -107,18 +115,39 @@ def test_progress_survives_game_restart(
     track: Track,
     game_screen: GameScreen,
     pause_menu: PauseMenuScreen,
+    death_popup: DeathPopupScreen,
     progress: PlayerProgress,
     game_process: GameProcess,
 ) -> None:
-    """STA-003 Coins earned in a session are still there after the game is closed and started again"""
-    with step(f"1. Run, pick up at least {COINS_TO_COLLECT} coins and leave through the pause menu"):
+    """STA-003 Coins earned and premium spent in a session are still so after the game is closed and restarted"""
+    coins_start, premium_start = menu_with_disk_state, progress.get_premium()
+    assert premium_start >= PREMIUM_FOR_SECOND_LIFE, (
+        f"BLOCKED: the save needs >= {PREMIUM_FOR_SECOND_LIFE} premium for a second life, has {premium_start}"
+    )
+    with step(f"1. Run and pick up at least {COINS_TO_COLLECT} coins"):
         _run_and_collect_coins(driver, session, main_menu, character, track, game_screen, pause_menu)
+        pause_menu.press_resume()
+    with step(f"2. Lose the last life (component setup), buy a second life for {PREMIUM_FOR_SECOND_LIFE} premium"):
+        character.set_invincible(False)
+        character.set_life(0)
+        death_popup.verify_displayed()
+        death_popup.press_premium()
+        wait_until(track.is_moving, timeout=20, description="run to continue after the second life")
+        character.set_invincible(True)
+    with step("3. Leave through the pause menu (the game saves); both balances changed"):
+        game_screen.press_pause()
+        pause_menu.verify_displayed()
         pause_menu.press_exit()
         main_menu.wait_until_ready()
         coins, premium = progress.get_coins(), progress.get_premium()
-    with step("2. Close the game process and start it again"):
+        assert coins > coins_start, f"Failed to compare coins! Expected: > {coins_start}, Actual: {coins}"
+        assert premium == premium_start - PREMIUM_FOR_SECOND_LIFE, (
+            f"Failed to compare premium after a second life! Expected: {premium_start - PREMIUM_FOR_SECOND_LIFE}, "
+            f"Actual: {premium}"
+        )
+    with step("4. Close the game process and start it again"):
         game_process.restart()
-    with step("3. The restarted game has the same coins and premium"):
+    with step("5. The restarted game has the same coins and premium"):
         main_menu.open()
         main_menu.wait_until_ready()
         after = (progress.get_coins(), progress.get_premium())

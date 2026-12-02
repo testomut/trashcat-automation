@@ -8,7 +8,9 @@ that ends paused (or fails while paused) would break the next one. Every run sta
 from __future__ import annotations
 
 import logging
+import statistics
 import time
+from dataclasses import dataclass, field
 
 from core.driver import GameDriver
 from models.game import By, Locator, by_path
@@ -18,6 +20,30 @@ log = logging.getLogger(__name__)
 
 _PAUSE_MENU = by_path("//UICamera/Game/PauseMenu")
 _GAME_STATE = Locator(By.COMPONENT, Components.GAME_STATE.name)
+
+
+@dataclass
+class FrameStats:
+    windows: list[float] = field(default_factory=list)  # FPS per back-to-back window
+    frame_times: list[float] = field(default_factory=list)  # sampled single-frame times, seconds
+
+    @property
+    def average_fps(self) -> float:
+        return statistics.fmean(self.windows)
+
+    @property
+    def min_fps(self) -> float:
+        return min(self.windows)
+
+    def percentile_fps(self, pct: float) -> float:
+        ordered = sorted(self.windows)
+        return ordered[max(0, int(len(ordered) * pct / 100) - 1)]
+
+    def summary(self) -> str:
+        return (
+            f"windows={len(self.windows)} avg={self.average_fps:.1f} min={self.min_fps:.1f} "
+            f"p5={self.percentile_fps(5):.1f} max_sampled_frame_ms={max(self.frame_times) * 1000:.0f}"
+        )
 
 
 class GameSession:
@@ -50,14 +76,25 @@ class GameSession:
         return int(self.driver.get_static_property(StaticTypes.TIME, "frameCount"))
 
     def measure_frame_rate(self, window_s: float) -> float:
-        """Average frames per second over a wall-clock window, from Unity's own Time.frameCount.
+        """Average frames per second over one wall-clock window, from Unity's own Time.frameCount."""
+        return self.sample_frames(window_s, window_s).average_fps
 
-        The wait here is the measurement window itself, not a guess at when the game is ready. The value
-        includes nothing about frame-time spikes; it is an average, and the AltTester round trip adds a small
-        error at both ends (a few ms against a window of seconds).
+    def sample_frames(self, duration_s: float, window_s: float = 1.0) -> FrameStats:
+        """Back-to-back frame-rate windows over `duration_s` (each window starts where the last one ended, so
+        no time goes unmeasured), plus one Time.unscaledDeltaTime sample per window.
+
+        What AltTester can and cannot give: Time.frameCount makes every window's average exact, so a slow
+        second shows up as a low window. Individual frame times are only sampled (one frame per window, the
+        frame that happens to answer the read); a single long frame between samples is not seen. Per-frame
+        timing would need a recorder inside the game build.
         """
-        start_frames, start_t = self.get_frame_count(), time.monotonic()
-        time.sleep(window_s)
-        end_frames, end_t = self.get_frame_count(), time.monotonic()
-        return (end_frames - start_frames) / (end_t - start_t)
-
+        stats = FrameStats()
+        frames, start = self.get_frame_count(), time.monotonic()
+        end = start + duration_s
+        while time.monotonic() < end:
+            time.sleep(window_s)  # the measurement window itself
+            now_frames, now = self.get_frame_count(), time.monotonic()
+            stats.windows.append((now_frames - frames) / (now - start))
+            stats.frame_times.append(float(self.driver.get_static_property(StaticTypes.TIME, "unscaledDeltaTime")))
+            frames, start = now_frames, now
+        return stats

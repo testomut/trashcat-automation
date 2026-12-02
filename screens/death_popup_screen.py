@@ -20,5 +20,9 @@ class DeathPopupScreen(BaseScreen):
     def get_premium_owned(self) -> int:
         return int(self.driver.get_text(self._wait(self.PREMIUM_OWNED)))
 
+    def press_premium(self) -> None:
+        """Spends 3 premium for a second life (GameState.PremiumForLife); enabled only with >= 3 premium."""
+        self.driver.tap(self._wait(self.PREMIUM_BUTTON))
+
     def press_game_over(self) -> None:
         self.driver.tap(self._wait(self.GAME_OVER_BUTTON))

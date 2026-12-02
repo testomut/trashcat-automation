@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import subprocess
+import sys
 from pathlib import Path
 
 from core.driver import GameDriver
@@ -16,6 +17,7 @@ from models.trashcat import StaticTypes
 
 log = logging.getLogger(__name__)
 
+SW_SHOWNOACTIVATE = 4  # Win32 ShowWindow: show in its most recent size and position, do not activate
 WINDOW_ARGS = ["-screen-fullscreen", "0", "-screen-width", "1280", "-screen-height", "720"]
 
 
@@ -39,7 +41,14 @@ class GameProcess:
         )
 
     def start(self) -> None:
-        subprocess.Popen([str(self.exe), *WINDOW_ARGS], cwd=self.exe.parent)
+        # Show the window without activating it: a game window that holds focus pauses itself on any later
+        # focus change (GameState.OnApplicationFocus), which would interrupt the following tests.
+        startupinfo = None
+        if sys.platform == "win32":
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startupinfo.wShowWindow = SW_SHOWNOACTIVATE
+        subprocess.Popen([str(self.exe), *WINDOW_ARGS], cwd=self.exe.parent, startupinfo=startupinfo)
         self.driver.connect()  # the driver keeps retrying until its connect timeout
         wait_until(
             lambda: self.driver.get_static_property(StaticTypes.PLAYER_DATA, "instance.coins") is not None,

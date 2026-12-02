@@ -8,8 +8,8 @@ interactable and sets its text to "Run!" only then. Tapping earlier is ignored b
 from __future__ import annotations
 
 from core.waits import wait_until
-from models.game import by_name, by_path
-from models.trashcat import RUN_BUTTON_READY_TEXT, Scenes
+from models.game import By, Locator, by_name, by_path
+from models.trashcat import RUN_BUTTON_READY_TEXT, Components, Scenes
 from screens.base_screen import BaseScreen
 
 
@@ -51,6 +51,20 @@ class MainMenuScreen(BaseScreen):
 
     def get_character_name(self) -> str:
         return self.driver.get_text(self._wait(self.CHARACTER_NAME))
+
+    POWERUP_NEXT = by_path("//UICamera/Loadout/PowerupZone/ButtonRight")
+    LOADOUT = by_path("//UICamera/Loadout")
+
+    def press_store(self) -> None:
+        self.driver.tap(self._wait(self.STORE_BUTTON))
+
+    def press_next_powerup(self) -> None:
+        self.driver.tap(self._wait(self.POWERUP_NEXT))
+
+    def get_selected_powerup(self) -> int:
+        """LoadoutState.m_PowerupToUse as the Consumable.ConsumableType number AltTester returns (0 = NONE)."""
+        loadout = self.driver.find(Locator(By.COMPONENT, Components.LOADOUT_STATE.name), include_inactive=True)
+        return int(self.driver.get_property(loadout, Components.LOADOUT_STATE, "m_PowerupToUse"))
 
     def press_run(self) -> None:
         self.wait_until_ready()

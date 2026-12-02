@@ -28,6 +28,7 @@ from screens.main_menu_screen import MainMenuScreen
 from screens.pause_menu_screen import PauseMenuScreen
 from services.game_process import GameProcess
 from services.game_session import GameSession
+from services.save_data import SaveData
 from utils.steps import step
 
 TRACK_SEED = 20261202  # any fixed value != -1; makes obstacle choice repeatable, see docs/KnownLimitations.md
@@ -91,6 +92,22 @@ def game_process(driver: GameDriver, settings: Settings) -> GameProcess:
     if settings.game_exe is None:
         pytest.skip("BLOCKED: set TRASHCAT_EXE to the instrumented TrashCat.exe to run restart tests")
     return GameProcess(settings.game_exe, driver, settings.connect_timeout)
+
+
+@pytest.fixture
+def isolated_save(driver: GameDriver, settings: Settings, request: pytest.FixtureRequest) -> Iterator[SaveData]:
+    """Back up save.bin before the test and restore it (and reload it into the game) afterwards."""
+    save = SaveData(driver, settings.artifacts_dir / "save-backup" / request.node.name)
+    try:
+        save.backup()
+    except FileNotFoundError as exc:
+        pytest.skip(f"BLOCKED: {exc}")
+    try:
+        yield save
+    finally:
+        if not driver.is_connected:
+            driver.connect()
+        save.restore()
 
 
 @pytest.fixture
